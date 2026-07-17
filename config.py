@@ -1,17 +1,17 @@
 POSTGRES_CONFIG = {
-    "host": "postgres",
+    "host": "localhost",
     "port": 5432,
-    "database": "postgres",
-    "user": "postgres",
-    "password": "postgres",
+    "dbname": "sales_db",
+    "user": "admin",
+    "password": "admin",
 }
 
 CLICKHOUSE_CONFIG = {
-    "host": "clickhouse",
+    "host": "localhost",
     "port": 8123,
-    "database": "default",
-    "username": "default",
-    "password": "",
+    "database": "sales_dw",
+    "username": "admin",
+    "password": "admin",
 }
 
 PIPELINE_CONFIG = {
@@ -30,7 +30,15 @@ AUDIT_CONFIG = {
 }
 
 TABLE_MAPPING = {
-
+    "reviews": {
+        "clickhouse_table": "reviews",
+        "columns": {
+            "id": "id",
+            "product_id": "product_id",
+            "star": "star",
+            "description": "description",
+        },
+    },
 }
 
 CHECKPOINT_FILE = "last_audit_id.txt"
