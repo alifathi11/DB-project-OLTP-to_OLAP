@@ -1,4 +1,6 @@
 .vscode 
 .venv
 __pycache__/
- 
+last_audit_id.txt
+runtime_config.json
+runtime_status.json 

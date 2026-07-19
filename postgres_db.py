@@ -2,12 +2,12 @@ import psycopg
 from psycopg import sql 
 from psycopg.rows import dict_row
 
-from config import POSTGRES_CONFIG, PIPELINE_CONFIG, AUDIT_CONFIG
+from config import POSTGRES_CONFIG, AUDIT_CONFIG
 
 def get_postgres_connection():
     return psycopg.connect(**POSTGRES_CONFIG)
 
-def read_audit_records(last_audit_id):
+def read_audit_records(last_audit_id, batch_size):
     query = sql.SQL(
         """
         SELECT *
@@ -29,7 +29,7 @@ def read_audit_records(last_audit_id):
                 query,
                 (
                     last_audit_id,
-                    PIPELINE_CONFIG["batch_size"]
+                    batch_size
                 ),
             )
 

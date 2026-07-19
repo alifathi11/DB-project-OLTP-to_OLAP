@@ -2,7 +2,11 @@ import os
 import unittest
 
 from clickhouse_db import get_clickhouse_connection
-from config import CHECKPOINT_FILE
+from config import (
+    CHECKPOINT_FILE,
+    RUNTIME_STATUS_FILE,
+    DEFAULT_RUNTIME_CONFIG,
+)
 from pipeline import run_pipeline_once
 from postgres_db import get_postgres_connection
 
@@ -44,7 +48,7 @@ class TestPipelineIntegration(unittest.TestCase):
             client.close()
 
     def test_full_pipeline(self):
-        run_pipeline_once()
+        run_pipeline_once(DEFAULT_RUNTIME_CONFIG)
 
         client = get_clickhouse_connection()
 
@@ -74,6 +78,9 @@ class TestPipelineIntegration(unittest.TestCase):
     def tearDown(self):
         if os.path.exists(CHECKPOINT_FILE):
             os.remove(CHECKPOINT_FILE)
+            
+        if os.path.exists(RUNTIME_STATUS_FILE):
+            os.remove(RUNTIME_STATUS_FILE)
 
 if __name__ == "__main__":
     unittest.main()

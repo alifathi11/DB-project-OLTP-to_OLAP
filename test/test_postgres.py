@@ -6,7 +6,10 @@ from postgres_db import read_audit_records
 class TestPostgresAudit(unittest.TestCase):
 
     def test_read_audit_records(self): 
-        records = read_audit_records(last_audit_id=0)
+        records = read_audit_records(
+            last_audit_id=0, 
+            batch_size=500
+        )
 
         self.assertGreater(len(records), 0)
 
