@@ -13,18 +13,19 @@ CREATE OR REPLACE TABLE fact_reviews
     has_video     Bool,
     created_at    Datetime,
     updated_at    Datetime,
+    version UInt64,
     sign          Int8
-) ENGINE = CollapsingMergeTree(sign)
+) ENGINE = VersionedCollapsingMergeTree(sign, version)
       ORDER BY (product_id, review_id);
 
 CREATE OR REPLACE TABLE dim_users
 (
-    user_id      UInt32,
-    user_name    String,
-    user_hash_id UInt32,
-    user_photo   Array(String),
-    updated_at   Datetime
-) ENGINE = ReplacingMergeTree(updated_at)
+    user_id      UInt64,
+    user_name    Nullable(String),
+    user_hash_id String,
+    user_photo   Nullable(String),
+    version UInt64
+) ENGINE = ReplacingMergeTree(version)
       ORDER BY (user_id);
 
 CREATE OR REPLACE TABLE fact_products
@@ -50,8 +51,9 @@ CREATE OR REPLACE TABLE fact_products
     has_delivery     Bool,
     has_variation    Bool,
     published        Bool,
-    sign             Int8
-) ENGINE = CollapsingMergeTree(sign)
+    sign             Int8,
+    version UInt64
+) ENGINE = VersionedCollapsingMergeTree(sign, version)
       ORDER BY (product_id, category_id, vendor_id);
 
 CREATE OR REPLACE TABLE dim_vendors

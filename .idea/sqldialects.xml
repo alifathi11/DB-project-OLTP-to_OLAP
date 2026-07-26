@@ -4,6 +4,7 @@
     <file url="file://$PROJECT_DIR$/clickhouse/ddl/database_ddl.sql" dialect="ClickHouse" />
     <file url="file://$PROJECT_DIR$/clickhouse/ddl/datamart_ddl.sql" dialect="ClickHouse" />
     <file url="file://$PROJECT_DIR$/clickhouse/dml/query1_top_vendors.sql" dialect="ClickHouse" />
+    <file url="file://$PROJECT_DIR$/clickhouse/dml/refresh_marts.sql" dialect="ClickHouse" />
     <file url="file://$PROJECT_DIR$/../../Project/description/insert_products.sql" dialect="ClickHouse" />
     <file url="PROJECT" dialect="ClickHouse" />
   </component>
