@@ -1,5 +1,6 @@
-import os 
+import os
 import unittest
+from datetime import datetime
 
 from clickhouse_db import get_clickhouse_connection
 from config import (
@@ -10,40 +11,73 @@ from config import (
 from pipeline import run_pipeline_once
 from postgres_db import get_postgres_connection
 
+
 class TestPipelineIntegration(unittest.TestCase):
 
-    def setUp(self): 
+    def setUp(self):
+        os.makedirs(
+            os.path.dirname(CHECKPOINT_FILE),
+            exist_ok=True,
+        )
+
         if os.path.exists(CHECKPOINT_FILE):
             os.remove(CHECKPOINT_FILE)
 
+        if os.path.exists(RUNTIME_STATUS_FILE):
+            os.remove(RUNTIME_STATUS_FILE)
+
         with get_postgres_connection() as connection:
-            with connection.cursor() as cursor: 
+            with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    TRUNCATE TABLE audit, reviews
-                    RESTART IDENTITY CASCADE          
+                    TRUNCATE TABLE audit_log, reviews
+                    RESTART IDENTITY CASCADE
                     """
                 )
+
                 cursor.execute(
                     """
                     INSERT INTO reviews (
+                        review_id,
                         product_id,
+                        user_id,
                         star,
-                        description
+                        description,
+                        is_public,
+                        like_count,
+                        dislike_count,
+                        is_liked_by_current_user,
+                        attachments,
+                        created_at,
+                        updated_at
                     )
-                    VALUES (%s, %s, %s)
+                    VALUES (
+                        %s, %s, %s, %s, %s, %s,
+                        %s, %s, %s, %s, %s, %s
+                    )
                     """,
                     (
+                        1001,
                         301,
+                        401,
                         5,
                         "تست کامل pipeline",
+                        True,
+                        10,
+                        0,
+                        False,
+                        "{'photos': [], 'video': None}",
+                        datetime(2024, 4, 3, 10, 30),
+                        datetime(2024, 4, 3, 11, 0),
                     ),
                 )
 
         client = get_clickhouse_connection()
 
         try:
-            client.command("TRUNCATE TABLE reviews")
+            client.command(
+                "TRUNCATE TABLE fact_reviews"
+            )
         finally:
             client.close()
 
@@ -52,12 +86,18 @@ class TestPipelineIntegration(unittest.TestCase):
 
         client = get_clickhouse_connection()
 
-        try: 
+        try:
             result = client.query(
                 """
-                SELECT id, product_id, star, description
-                FROM reviews
-                ORDER BY id 
+                SELECT
+                    review_id,
+                    product_id,
+                    user_id,
+                    star,
+                    description,
+                    version
+                FROM fact_reviews
+                ORDER BY review_id
                 """
             )
         finally:
@@ -66,11 +106,22 @@ class TestPipelineIntegration(unittest.TestCase):
         self.assertEqual(
             result.result_rows,
             [
-                (1, 301, 5, "تست کامل pipeline"),
+                (
+                    1001,
+                    301,
+                    401,
+                    5,
+                    "تست کامل pipeline",
+                    1,
+                ),
             ],
         )
 
-        with open(CHECKPOINT_FILE, "r") as file: 
+        with open(
+            CHECKPOINT_FILE,
+            "r",
+            encoding="utf-8",
+        ) as file:
             checkpoint = int(file.read().strip())
 
         self.assertEqual(checkpoint, 1)
@@ -78,9 +129,19 @@ class TestPipelineIntegration(unittest.TestCase):
     def tearDown(self):
         if os.path.exists(CHECKPOINT_FILE):
             os.remove(CHECKPOINT_FILE)
-            
+
         if os.path.exists(RUNTIME_STATUS_FILE):
             os.remove(RUNTIME_STATUS_FILE)
+
+        client = get_clickhouse_connection()
+
+        try:
+            client.command(
+                "TRUNCATE TABLE fact_reviews"
+            )
+        finally:
+            client.close()
+
 
 if __name__ == "__main__":
     unittest.main()

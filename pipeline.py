@@ -13,17 +13,74 @@ from postgres_db import read_audit_records
 
 from checkpoint import read_checkpoint, write_checkpoint
 
-def normalize_audit_record(record):
-    data = record[AUDIT_CONFIG["data_column"]]
+DATETIME_COLUMNS = {
+    "created_at",
+    "updated_at",
+}
+
+BOOLEAN_COLUMNS = {
+    "is_public",
+    "is_liked_by_current_user",
+    "is_available",
+    "is_saleable",
+    "is_free_shipping",
+    "has_delivery",
+    "has_variation",
+    "published",
+    "vendor_has_delivery",
+}
+
+STRING_COLUMNS = {
+    "attachments",
+    "user_photo",
+}
+
+def convert_value(column_name, value):
+    if value is None:
+        return None
+
+    if column_name in DATETIME_COLUMNS:
+        if isinstance(value, datetime):
+            return value
+
+        return datetime.fromisoformat(
+            value.replace("Z", "+00:00")
+        )
+
+    if column_name in BOOLEAN_COLUMNS:
+        if isinstance(value, str):
+            return 1 if value.lower() == "true" else 0
+
+        return int(value)
+
+    if column_name in STRING_COLUMNS:
+        if isinstance(value, str):
+            return value
+
+        return json.dumps(
+            value,
+            ensure_ascii=False,
+        )
+
+    return value
+
+def normalize_audit_record(raw_record):
+    data = raw_record[AUDIT_CONFIG["data_column"]]
+    old_data = raw_record.get(AUDIT_CONFIG["old_data_column"])
 
     if isinstance(data, str):
         data = json.loads(data)
 
+    if isinstance(old_data, str):
+        old_data = json.loads(old_data)
+
     return {
-        "audit_id": record[AUDIT_CONFIG["id_column"]],
-        "source_table": record[AUDIT_CONFIG["source_table_column"]],
-        "operation": record[AUDIT_CONFIG["operation_column"]],
+        "audit_id": raw_record[AUDIT_CONFIG["id_column"]],
+        "source_table": raw_record[AUDIT_CONFIG["source_table_column"]],
+        "operation": raw_record[AUDIT_CONFIG["operation_column"]].upper(),
+        "old_data": old_data,
         "data": data,
+        "changed_at": raw_record.get(AUDIT_CONFIG["changed_at_column"])
     }
 
 def map_record(record):
@@ -34,30 +91,41 @@ def map_record(record):
             f"No table mapping found for: {source_table}"
         )
 
-    mapping = TABLE_MAPPING[source_table]
-    column_mapping = mapping.get("columns", {})
+    if record["operation"] not in {"INSERT", "UPDATE"}:
+        raise ValueError(
+            f"Unsupported operation: {record['operation']}"
+        )  
 
-    if column_mapping:
-        mapped_data = {
-            destination_column: record["data"][source_column]
-            for source_column, destination_column in column_mapping.items()
-            if source_column in record["data"]
-        }
-    else: 
-        mapped_data = record["data"].copy()
+    mapping = TABLE_MAPPING[source_table]
+    source_data = record["data"]
+
+    mapped_data = {}
+
+    for source_column, destination_column in mapping["columns"].items():
+        if source_column not in source_data:
+            raise KeyError(
+                f"Column '{source_column}' not found "
+                f"in audit data for table '{source_table}'"
+            )
+
+        mapped_data[destination_column] = convert_value(
+            destination_column,
+            source_data[source_column]
+        )
+
+    mapped_data["version"] = record["audit_id"]
 
     return {
         "audit_id": record["audit_id"],
-        "operation": record["operation"],
         "destination_table": mapping["clickhouse_table"],
-        "data": mapped_data,
+        "data": mapped_data
     }
 
-def prepare_records(audit_records):
+def prepare_records(raw_records):
     prepared_records = []
 
-    for audit_record in audit_records: 
-        normalized_record = normalize_audit_record(audit_record)
+    for raw_record in raw_records: 
+        normalized_record = normalize_audit_record(raw_record)
         mapped_record = map_record(normalized_record)
         prepared_records.append(mapped_record)
 
