@@ -85,7 +85,7 @@ def normalize_audit_record(raw_record):
 
 def map_record(record):
     source_table = record["source_table"]
-
+    
     if source_table not in TABLE_MAPPING:
         raise ValueError(
             f"No table mapping found for: {source_table}"
@@ -95,39 +95,57 @@ def map_record(record):
         raise ValueError(
             f"Unsupported operation: {record['operation']}"
         )  
-
+    
     mapping = TABLE_MAPPING[source_table]
-    source_data = record["data"]
+    engine_type = mapping["engine"]
+    mapped_rows = []
 
-    mapped_data = {}
+    if (engine_type == "replacing"):
+        new_data = mapping["data"]
+        new_data["version"] = mapping["audit_id"]
+        mapped_rows.append(new_data)
 
-    for source_column, destination_column in mapping["columns"].items():
-        if source_column not in source_data:
-            raise KeyError(
-                f"Column '{source_column}' not found "
-                f"in audit data for table '{source_table}'"
-            )
+    elif (engine_type == "versionedcollapsing"):
+        new_data = mapping["data"]
+        new_data["version"] = mapping["audit_id"]
+        new_data["sign"] = 1
 
-        mapped_data[destination_column] = convert_value(
-            destination_column,
-            source_data[source_column]
-        )
+        old_data = mapping["old_data"]
+        old_data["version"] = mapping["audit_id"] - 1 # horrible design, but idk what else to do
+        old_data["sign"] = -1
+        mapped_rows.append(old_data)
+        mapped_rows.append(new_data)
 
-    mapped_data["version"] = record["audit_id"]
+    return mapped_rows
 
-    return {
-        "audit_id": record["audit_id"],
-        "destination_table": mapping["clickhouse_table"],
-        "data": mapped_data
-    }
+    # for source_column, destination_column in mapping["columns"].items():
+    #     if source_column not in source_data:
+    #         raise KeyError(
+    #             f"Column '{source_column}' not found "
+    #             f"in audit data for table '{source_table}'"
+    #         )
+
+    #     mapped_data[destination_column] = convert_value(
+    #         destination_column,
+    #         source_data[source_column]
+    #     )
+
+    # mapped_data["version"] = record["audit_id"]
+
+    # return {
+    #     "audit_id": record["audit_id"],
+    #     "destination_table": mapping["clickhouse_table"],
+    #     "data": mapped_data
+    # }
 
 def prepare_records(raw_records):
     prepared_records = []
 
     for raw_record in raw_records: 
         normalized_record = normalize_audit_record(raw_record)
-        mapped_record = map_record(normalized_record)
-        prepared_records.append(mapped_record)
+        mapped_records = map_record(normalized_record)
+        for mapped_record in mapped_records:
+            prepared_records.append(mapped_record)
 
     return prepared_records
 

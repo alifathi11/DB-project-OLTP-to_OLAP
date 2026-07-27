@@ -43,6 +43,7 @@ AUDIT_CONFIG = {
 TABLE_MAPPING = {
     "reviews": {
         "clickhouse_table": "fact_reviews",
+        "engine": "versionedcollapsing",
         "columns": {
             "review_id": "review_id",
             "product_id": "product_id",
@@ -61,6 +62,7 @@ TABLE_MAPPING = {
 
     "users": {
         "clickhouse_table": "dim_users",
+        "engine": "replacing",
         "columns": {
             "user_id": "user_id",
             "user_name": "user_name",
@@ -71,6 +73,7 @@ TABLE_MAPPING = {
 
     "products": {
         "clickhouse_table": "fact_products",
+        "engine": "versionedcollapsing",
         "columns": {
             "product_id": "product_id",
             "vendor_id": "vendor_id",
@@ -98,6 +101,7 @@ TABLE_MAPPING = {
 
     "vendors": {
         "clickhouse_table": "dim_vendors",
+        "engine": "replacing",
         "columns": {
             "vendor_id": "vendor_id",
             "vendor_name": "vendor_name",
@@ -117,6 +121,7 @@ TABLE_MAPPING = {
 
     "categories": {
         "clickhouse_table": "dim_categories",
+        "engine": "replacing",
         "columns": {
             "category_id": "category_id",
             "category_title": "category_title",
