@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 from clickhouse_db import get_clickhouse_connection
 from config import CHECKPOINT_FILE, TABLE_MAPPING
@@ -6,7 +7,9 @@ from pipeline import convert_value
 from postgres_db import get_postgres_connection
 from psycopg import sql
 
-
+PROJECT_ROOT = Path(__file__).resolve().parent
+TRUNCATE_QUERY = PROJECT_ROOT / "clickhouse" / "ddl" / "truncate_database.sql"
+REFRESH_QUERY = PROJECT_ROOT / "clickhouse" / "ddl" / "refresh_marts.sql"
 BATCH_SIZE = 50_000
 
 LOAD_ORDER = [
@@ -16,6 +19,8 @@ LOAD_ORDER = [
     "products",
     "reviews",
 ]
+
+
 
 
 def get_postgres_count(connection, table_name):
@@ -39,21 +44,71 @@ def get_clickhouse_count(client, table_name):
 
 
 def truncate_clickhouse_tables(client):
-    print("Truncating ClickHouse tables...")
+    # print("Truncating ClickHouse tables...")
 
-    for source_table in LOAD_ORDER:
-        destination_table = TABLE_MAPPING[source_table][
-            "clickhouse_table"
-        ]
+    # for source_table in LOAD_ORDER:
+    #     destination_table = TABLE_MAPPING[source_table][
+    #         "clickhouse_table"
+    #     ]
+        
+    #     client.command(
+    #         f"TRUNCATE TABLE {destination_table}"
+    #     )
 
-        client.command(
-            f"TRUNCATE TABLE {destination_table}"
-        )
+    #     print(f"  {destination_table}: truncated")
+    # 1. Remove single-line comments (-- ...) and multi-line comments (/* ... */)
+    #    This prevents issues if a comment contains a semicolon.
 
-        print(f"  {destination_table}: truncated")
+    with open(TRUNCATE_QUERY, 'r', encoding='utf-8') as f:
+        sql_content = f.read()
 
+    sql_content = re.sub(r'/\*.*?\*/', '', sql_content, flags=re.DOTALL)
+    sql_content = re.sub(r'--.*?$', '', sql_content, flags=re.MULTILINE)
 
-def prepare_clickhouse_row(source_row, column_mapping):
+    # 2. Split by semicolon, strip whitespace, and filter out empty statements
+    statements = [stmt.strip() for stmt in sql_content.split(';') if stmt.strip()]
+
+    if not statements:
+        print("No statements found in file.")
+        return
+
+    for i, stmt in enumerate(statements, 1):
+        try:
+            # Use 'command' for DDL, TRUNCATE, INSERT, etc.
+            client.command(stmt)
+            print(f"✅ Statement {i}/{len(statements)} executed successfully.")
+        except Exception as e:
+            print(f"❌ Failed on statement {i}:")
+            print(f"   SQL: {stmt[:100]}...")  # Print first 100 chars for debugging
+            print(f"   Error: {e}")
+            raise  # Stop execution on first failure
+    
+def refresh_clickhouse_marts(client):
+    with open(REFRESH_QUERY, 'r', encoding='utf-8') as f:
+        sql_content = f.read()
+
+    sql_content = re.sub(r'/\*.*?\*/', '', sql_content, flags=re.DOTALL)
+    sql_content = re.sub(r'--.*?$', '', sql_content, flags=re.MULTILINE)
+
+    # 2. Split by semicolon, strip whitespace, and filter out empty statements
+    statements = [stmt.strip() for stmt in sql_content.split(';') if stmt.strip()]
+
+    if not statements:
+        print("No statements found in file.")
+        return
+
+    for i, stmt in enumerate(statements, 1):
+        try:
+            # Use 'command' for DDL, TRUNCATE, INSERT, etc.
+            client.command(stmt)
+            print(f"✅ Statement {i}/{len(statements)} executed successfully.")
+        except Exception as e:
+            print(f"❌ Failed on statement {i}:")
+            print(f"   SQL: {stmt[:100]}...")  # Print first 100 chars for debugging
+            print(f"   Error: {e}")
+            raise  # Stop execution on first failure
+
+def prepare_clickhouse_row(source_row, column_mapping, is_signed):
     row = []
 
     for source_column, destination_column in column_mapping.items():
@@ -66,6 +121,10 @@ def prepare_clickhouse_row(source_row, column_mapping):
             )
         )
 
+    # for signed engines
+    if (is_signed): 
+        row.append(1)
+    
     # Initial snapshot version
     row.append(0)
 
@@ -80,10 +139,14 @@ def load_table(
     mapping = TABLE_MAPPING[source_table]
 
     destination_table = mapping["clickhouse_table"]
+    engine = mapping["engine"]
+    is_signed = (engine == "versionedcollapsing")
     column_mapping = mapping["columns"]
 
     source_columns = list(column_mapping.keys())
     destination_columns = list(column_mapping.values())
+    if (is_signed):
+        destination_columns.append("sign")
 
     clickhouse_columns = [
         *destination_columns,
@@ -127,7 +190,8 @@ def load_table(
             clickhouse_rows = [
                 prepare_clickhouse_row(
                     source_row,
-                    column_mapping,
+                    column_mapping, 
+                    is_signed
                 )
                 for source_row in source_rows
             ]
@@ -220,6 +284,8 @@ def run():
             postgres_connection,
             clickhouse_client,
         )
+
+        refresh_clickhouse_marts(clickhouse_client)
 
         reset_checkpoint()
 

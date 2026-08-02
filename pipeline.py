@@ -101,20 +101,22 @@ def map_record(record):
     mapped_rows = []
 
     if (engine_type == "replacing"):
-        new_data = mapping["data"]
-        new_data["version"] = mapping["audit_id"]
-        mapped_rows.append(new_data)
+        new_data = record["data"]
+        new_data["version"] = record["audit_id"]
+        mapped_rows.append([mapping["clickhouse_table"], new_data])
 
     elif (engine_type == "versionedcollapsing"):
-        new_data = mapping["data"]
-        new_data["version"] = mapping["audit_id"]
+        new_data = record["data"]
+        new_data["version"] = record["audit_id"]
         new_data["sign"] = 1
 
-        old_data = mapping["old_data"]
-        old_data["version"] = mapping["audit_id"] - 1 # horrible design, but idk what else to do
-        old_data["sign"] = -1
-        mapped_rows.append(old_data)
-        mapped_rows.append(new_data)
+        if (record["operation"] == "UPDATE"):
+            old_data = record["old_data"]
+            old_data["version"] = record["audit_id"] - 1 # horrible design, but idk what else to do
+            old_data["sign"] = -1
+            mapped_rows.append([mapping["clickhouse_table"], old_data])
+
+        mapped_rows.append([mapping["clickhouse_table"], new_data])
 
     return mapped_rows
 

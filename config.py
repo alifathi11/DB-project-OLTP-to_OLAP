@@ -5,15 +5,13 @@ POSTGRES_CONFIG = {
     "port": 5432,
     "dbname": "sales_db",
     "user": "admin",
-    "password": "admin",
+    "password": "secret123",
 }
 
 CLICKHOUSE_CONFIG = {
     "host": "localhost",
     "port": 8123,
-    "database": "sales_dw",
-    "username": "admin",
-    "password": "admin",
+    "database": "sales_dw"
 }
 
 AUDIT_CONFIG = {
@@ -53,7 +51,6 @@ TABLE_MAPPING = {
             "is_public": "is_public",
             "like_count": "like_count",
             "dislike_count": "dislike_count",
-            "is_liked_by_current_user": "is_liked_by_current_user",
             "attachments": "attachments",
             "created_at": "created_at",
             "updated_at": "updated_at",

@@ -1,0 +1,129 @@
+version: "3.9"
+
+# ============================================================
+#  Data Pipeline Project  -  PostgreSQL to ClickHouse + Metabase
+#  Course: Database Design  |  Spring 1405
+# ============================================================
+
+services:
+
+  # ----------------------------------------------------------
+  # 1. OLTP Source - PostgreSQL
+  # ----------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: oltp_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret123
+      POSTGRES_DB: sales_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d sales_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - pipeline_net
+
+  # ----------------------------------------------------------
+  # 2. OLAP Destination - ClickHouse
+  # ----------------------------------------------------------
+  clickhouse:
+    image: clickhouse/clickhouse-server:23.8-alpine
+    container_name: olap_clickhouse
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - ch_data:/var/lib/clickhouse
+      - ch_logs:/var/log/clickhouse-server
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping | grep -q Ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - pipeline_net
+
+  # ----------------------------------------------------------
+  # 3. ETL App - Python Incremental Loader
+  # ----------------------------------------------------------
+  # etl_app:
+  #   build:
+  #     context: ./app
+  #     dockerfile: Dockerfile
+  #   container_name: etl_loader
+  #   restart: on-failure
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     clickhouse:
+  #       condition: service_healthy
+  #   environment:
+  #     PG_HOST: postgres
+  #     PG_PORT: "5432"
+  #     PG_USER: admin
+  #     PG_PASSWORD: secret123
+  #     PG_DB: sales_db
+  #     CH_HOST: clickhouse
+  #     CH_PORT: "9000"
+  #     CH_DB: sales_dw
+  #     POLL_INTERVAL_SEC: "60"
+  #     BATCH_SIZE: "500"
+  #   volumes:
+  #     - ./app:/app
+  #   networks:
+  #     - pipeline_net
+
+  # ----------------------------------------------------------
+  # 4. Visualization - Metabase  [Bonus]
+  # ----------------------------------------------------------
+  # metabase:
+  #   image: metabase/metabase:v0.49.0
+  #   container_name: metabase_viz
+  #   restart: unless-stopped
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   ports:
+  #     - "3000:3000"
+  #   environment:
+  #     MB_DB_TYPE: postgres
+  #     MB_DB_HOST: postgres
+  #     MB_DB_PORT: "5432"
+  #     MB_DB_USER: admin
+  #     MB_DB_PASS: secret123
+  #     MB_DB_DBNAME: sales_db
+  #     JAVA_OPTS: "-Xmx512m"
+  #   volumes:
+  #     - metabase_data:/metabase-data
+  #   networks:
+  #     - pipeline_net
+
+# ============================================================
+#  Named Volumes
+# ============================================================
+volumes:
+  pg_data:
+  ch_data:
+  ch_logs:
+  # metabase_data:
+
+# ============================================================
+#  Network
+# ============================================================
+networks:
+  pipeline_net:
+    driver: bridge

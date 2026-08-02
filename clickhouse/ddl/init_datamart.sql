@@ -6,7 +6,7 @@ CREATE TABLE dm_vendor_daily_reviews (
     ratings_sum Float64,
     date Date
 )   ENGINE = SummingMergeTree()
-    ORDER BY (vendor_id, date);
+    ORDER BY (date, vendor_id);
 
 CREATE TABLE dm_vendor_weekly_sales (
     vendor_id UInt64,
@@ -32,7 +32,7 @@ CREATE TABLE dm_category_daily_reviews (
     ratings_sum Float64,
     date Date
 )   ENGINE = SummingMergeTree()
-    ORDER BY (category_id, date);
+    ORDER BY (date, category_id);
 
 CREATE TABLE dm_category_weekly_sales (
     category_id UInt64,
@@ -53,8 +53,10 @@ CREATE TABLE dm_reviews_attachments
 ) ENGINE = SummingMergeTree()
       ORDER BY (has_photo, has_video);
 
+
+
 CREATE MATERIALIZED VIEW mv_reviews_to_attachments TO dm_reviews_attachments AS
-SELECT JSONHas(attachments, 'photos') AS has_photo,
+SELECT if(length(JSONExtractArrayRaw(attachments, 'photos')) > 0, 1, 0) AS has_photo,
        JSONHas(attachments, 'videos') AS has_video,
        sum(sign)                 AS reviews_count,
        sum(sign * star)          AS ratings_sum,

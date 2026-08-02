@@ -1,4 +1,5 @@
 from io import StringIO
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -10,7 +11,7 @@ from postgres_db import get_postgres_connection
 
 CHUNK_SIZE = 50_000
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent
 
 PRODUCTS_CSV = PROJECT_ROOT / "data" / "BaSalam.products.csv"
 REVIEWS_CSV = PROJECT_ROOT / "data" / "BaSalam.reviews.csv"
@@ -162,7 +163,7 @@ def prepare_reviews(chunk):
             "is_liked_by_current_user": (
                 chunk["isLikedByCurrentUser"]
             ),
-            "attachments": chunk["attachments"],
+            "attachments": chunk["attachments"].str.replace("'", '"').str.replace("None", "null"),
             "created_at": chunk["createdAt"],
             "updated_at": chunk["updatedAt"],
         }
@@ -199,6 +200,8 @@ def prepare_reviews(chunk):
         result["updated_at"],
         errors="raise",
     )
+
+    
 
     return result
 
