@@ -84,41 +84,145 @@ def normalize_audit_record(raw_record):
     }
 
 def map_record(record):
+    # source_table = record["source_table"]
+    
+    # if source_table not in TABLE_MAPPING:
+    #     raise ValueError(
+    #         f"No table mapping found for: {source_table}"
+    #     )
+
+    # if record["operation"] not in {"INSERT", "UPDATE"}:
+    #     raise ValueError(
+    #         f"Unsupported operation: {record['operation']}"
+    #     )  
+    
+    # mapping = TABLE_MAPPING[source_table]
+    # engine_type = mapping["engine"]
+    # mapped_rows = []
+
+    # if (engine_type == "replacing"):
+    #     new_data = record["data"]
+    #     new_data["version"] = record["audit_id"]
+    #     mapped_rows.append([mapping["clickhouse_table"], new_data])
+
+    # elif (engine_type == "versionedcollapsing"):
+    #     new_data = record["data"]
+    #     new_data["version"] = record["audit_id"]
+    #     new_data["sign"] = 1
+
+    #     if (record["operation"] == "UPDATE"):
+    #         old_data = record["old_data"]
+    #         old_data["version"] = 0 # horrible design, but idk what else to do
+    #         old_data["sign"] = -1
+    #         mapped_rows.append([record["audit_id"], mapping["clickhouse_table"], old_data])
+
+    #     mapped_rows.append([record["audit_id"], mapping["clickhouse_table"], new_data])
+
+    # return mapped_rows
+
+
     source_table = record["source_table"]
     
     if source_table not in TABLE_MAPPING:
-        raise ValueError(
-            f"No table mapping found for: {source_table}"
-        )
+        raise ValueError(f"No table mapping found for: {source_table}")
 
     if record["operation"] not in {"INSERT", "UPDATE"}:
-        raise ValueError(
-            f"Unsupported operation: {record['operation']}"
-        )  
+        raise ValueError(f"Unsupported operation: {record['operation']}")  
     
     mapping = TABLE_MAPPING[source_table]
     engine_type = mapping["engine"]
     mapped_rows = []
+    audit_id = record["audit_id"]
+    source_data = record["data"]
+    new_data = {}
+    # --- 1. ReplacingMergeTree (SCD Type 2 / Upsert) ---
+    if engine_type == "replacing":
+        for source_column, destination_column in mapping["columns"].items():
+                if source_column not in source_data:
+                    raise KeyError(
+                        f"Column '{source_column}' not found "
+                        f"in audit data for table '{source_table}'"
+                    )
+        
+                new_data[destination_column] = convert_value(
+                    destination_column,
+                    source_data[source_column]
+                )
 
-    if (engine_type == "replacing"):
-        new_data = record["data"]
-        new_data["version"] = record["audit_id"]
-        mapped_rows.append([mapping["clickhouse_table"], new_data])
+        new_data["version"] = audit_id
+        # # For ReplacingMergeTree, we just need the latest state.
+        # new_data = record["data"].copy()  # Avoid mutating the original dict
+        # new_data["version"] = audit_id    # The highest version wins during merge
+        mapped_rows.append({
+            "audit_id": audit_id,
+            "destination_table": mapping["clickhouse_table"],
+            "data": new_data
+        })
 
-    elif (engine_type == "versionedcollapsing"):
-        new_data = record["data"]
-        new_data["version"] = record["audit_id"]
+    # --- 2. VersionedCollapsingMergeTree (Sign-based updates) ---
+    elif engine_type == "versionedcollapsing":
+        
+        # 2a. If it's an UPDATE, we need to cancel the OLD state first.
+        #     CRITICAL: The old (-1) and new (+1) MUST share the SAME version!
+        if record["operation"] == "UPDATE":
+            source_old_data = record["old_data"]
+            old_data = {}
+            for source_column, destination_column in mapping["columns"].items():
+                if source_column not in source_data:
+                    raise KeyError(
+                        f"Column '{source_column}' not found "
+                        f"in audit data for table '{source_table}'"
+                    )
+                if source_column in source_old_data:
+                    old_data[destination_column] = convert_value(
+                        destination_column, source_old_data[source_column]
+                    )
+                else:
+                    old_data[destination_column] = convert_value(
+                        destination_column,
+                        source_data[source_column]
+                    )            
+
+            # old_data = record["old_data"].copy()
+            old_data["sign"] = -1            # Cancel the old row
+            old_data["version"] = audit_id   # <-- FIXED: Use audit_id, NOT 0!
+            
+            
+            mapped_rows.append({
+                "audit_id": audit_id,
+                "destination_table": mapping["clickhouse_table"],
+                "data": old_data
+            })
+        # 2b. Always insert the NEW state (for both INSERT and UPDATE).
+        for source_column, destination_column in mapping["columns"].items():
+                if source_column not in source_data:
+                    raise KeyError(
+                        f"Column '{source_column}' not found "
+                        f"in audit data for table '{source_table}'"
+                    )
+        
+                new_data[destination_column] = convert_value(
+                    destination_column,
+                    source_data[source_column]
+                )
+
         new_data["sign"] = 1
+        new_data["version"] = audit_id
+        # # For ReplacingMergeTree, we just need the latest state.
+        # new_data = record["data"].copy()  # Avoid mutating the original dict
+        # new_data["version"] = audit_id    # The highest version wins during merge
+        mapped_rows.append({
+            "audit_id": audit_id,
+            "destination_table": mapping["clickhouse_table"],
+            "data": new_data
+        })
 
-        if (record["operation"] == "UPDATE"):
-            old_data = record["old_data"]
-            old_data["version"] = record["audit_id"] - 1 # horrible design, but idk what else to do
-            old_data["sign"] = -1
-            mapped_rows.append([mapping["clickhouse_table"], old_data])
-
-        mapped_rows.append([mapping["clickhouse_table"], new_data])
+    # --- 3. Catch-all for other engines ---
+    else:
+        raise ValueError(f"Unknown engine_type: {engine_type}")
 
     return mapped_rows
+
 
     # for source_column, destination_column in mapping["columns"].items():
     #     if source_column not in source_data:
