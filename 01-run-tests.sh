@@ -1,6 +1,9 @@
-#!/bin/bash 
+#!/bin/bash
 
-set -e 
+set -e
 
-source .venv/bin/activate
-python -m unittest discover -s test -v
+PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+source "$PROJECT_ROOT/.venv/bin/activate"
+cd "$PROJECT_ROOT/pipeline"
+python -m unittest discover -s tests -v

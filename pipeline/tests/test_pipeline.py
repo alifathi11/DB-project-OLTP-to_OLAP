@@ -71,7 +71,7 @@ class TestPipeline(unittest.TestCase):
             "changed_at": datetime(2024, 4, 3, 12, 0),
         }
 
-        expected = {
+        expected = [{
             "audit_id": 1,
             "destination_table": "fact_reviews",
             "data": {
@@ -83,13 +83,13 @@ class TestPipeline(unittest.TestCase):
                 "is_public": 1,
                 "like_count": 3,
                 "dislike_count": 0,
-                "is_liked_by_current_user": 0,
                 "attachments": "{'photos': [], 'video': None}",
                 "created_at": datetime(2024, 4, 3, 10, 0),
                 "updated_at": datetime(2024, 4, 3, 11, 0),
+                "sign": 1,
                 "version": 1,
             },
-        }
+        }]
 
         result = map_record(normalized_record)
 
@@ -111,7 +111,6 @@ class TestPipeline(unittest.TestCase):
                     "is_public": True,
                     "like_count": 3,
                     "dislike_count": 0,
-                    "is_liked_by_current_user": False,
                     "attachments": "{'photos': [], 'video': None}",
                     "created_at": "2024-04-03T10:00:00",
                     "updated_at": "2024-04-03T11:00:00",
@@ -156,13 +155,32 @@ class TestPipeline(unittest.TestCase):
                     "is_public": 1,
                     "like_count": 3,
                     "dislike_count": 0,
-                    "is_liked_by_current_user": 0,
                     "attachments": "{'photos': [], 'video': None}",
                     "created_at": datetime(2024, 4, 3, 10, 0),
                     "updated_at": datetime(2024, 4, 3, 11, 0),
+                    "sign": 1,
                     "version": 1,
                 },
             },
+            {
+                "audit_id": 2,
+                "destination_table": "fact_reviews",
+                "data": {
+                    "review_id": 11,
+                    "product_id": 102,
+                    "user_id": 202,
+                    "star": 3,
+                    "description": "ارسال کمی دیر انجام شد",
+                    "is_public": 1,
+                    "like_count": 1,
+                    "dislike_count": 0,
+                    "attachments": "{'photos': [], 'video': None}",
+                    "created_at": datetime(2024, 4, 4, 10, 0),
+                    "updated_at": datetime(2024, 4, 4, 12, 0),
+                    "sign": -1,
+                    "version": 2,
+                },
+            },          
             {
                 "audit_id": 2,
                 "destination_table": "fact_reviews",
@@ -175,10 +193,10 @@ class TestPipeline(unittest.TestCase):
                     "is_public": 1,
                     "like_count": 1,
                     "dislike_count": 0,
-                    "is_liked_by_current_user": 1,
                     "attachments": "{'photos': [], 'video': None}",
                     "created_at": datetime(2024, 4, 4, 10, 0),
                     "updated_at": datetime(2024, 4, 4, 12, 0),
+                    "sign": 1,
                     "version": 2,
                 },
             },

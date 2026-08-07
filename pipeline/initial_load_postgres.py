@@ -1,4 +1,5 @@
 from io import StringIO
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -162,7 +163,7 @@ def prepare_reviews(chunk):
             "is_liked_by_current_user": (
                 chunk["isLikedByCurrentUser"]
             ),
-            "attachments": chunk["attachments"],
+            "attachments": chunk["attachments"].str.replace("'", '"').str.replace("None", "null"),
             "created_at": chunk["createdAt"],
             "updated_at": chunk["updatedAt"],
         }

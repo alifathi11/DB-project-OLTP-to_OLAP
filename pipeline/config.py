@@ -1,19 +1,24 @@
 import json
+from pathlib import Path
+
+import os
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+RUNTIME_DIR = PROJECT_ROOT / "runtime"
+RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 
 POSTGRES_CONFIG = {
-    "host": "localhost",
-    "port": 5432,
-    "dbname": "sales_db",
-    "user": "admin",
-    "password": "admin",
+    "host": os.getenv("PG_HOST", "localhost"),
+    "port": int(os.getenv("PG_PORT", "5432")),
+    "dbname": os.getenv("PG_DB", "sales_db"),
+    "user": os.getenv("PG_USER", "admin"),
+    "password": os.getenv("PG_PASSWORD", "secret123"),
 }
 
 CLICKHOUSE_CONFIG = {
-    "host": "localhost",
-    "port": 8123,
-    "database": "sales_dw",
-    "username": "admin",
-    "password": "admin",
+    "host": os.getenv("CH_HOST", "localhost"),
+    "port": int(os.getenv("CH_PORT", "8123")),
+    "database": os.getenv("CH_DB", "sales_dw"),
 }
 
 AUDIT_CONFIG = {
@@ -28,21 +33,10 @@ AUDIT_CONFIG = {
     "changed_at_column": "changed_at"
 }
 
-# TABLE_MAPPING = {
-#     "reviews": {
-#         "clickhouse_table": "fact_reviews",
-#         "columns": {
-#             "review_id": "id",
-#             "product_id": "product_id",
-#             "star": "star",
-#             "description": "description",
-#         },
-#     },
-# }
-
 TABLE_MAPPING = {
     "reviews": {
         "clickhouse_table": "fact_reviews",
+        "engine": "versionedcollapsing",
         "columns": {
             "review_id": "review_id",
             "product_id": "product_id",
@@ -52,7 +46,6 @@ TABLE_MAPPING = {
             "is_public": "is_public",
             "like_count": "like_count",
             "dislike_count": "dislike_count",
-            "is_liked_by_current_user": "is_liked_by_current_user",
             "attachments": "attachments",
             "created_at": "created_at",
             "updated_at": "updated_at",
@@ -61,6 +54,7 @@ TABLE_MAPPING = {
 
     "users": {
         "clickhouse_table": "dim_users",
+        "engine": "replacing",
         "columns": {
             "user_id": "user_id",
             "user_name": "user_name",
@@ -71,6 +65,7 @@ TABLE_MAPPING = {
 
     "products": {
         "clickhouse_table": "fact_products",
+        "engine": "versionedcollapsing",
         "columns": {
             "product_id": "product_id",
             "vendor_id": "vendor_id",
@@ -98,6 +93,7 @@ TABLE_MAPPING = {
 
     "vendors": {
         "clickhouse_table": "dim_vendors",
+        "engine": "replacing",
         "columns": {
             "vendor_id": "vendor_id",
             "vendor_name": "vendor_name",
@@ -117,6 +113,7 @@ TABLE_MAPPING = {
 
     "categories": {
         "clickhouse_table": "dim_categories",
+        "engine": "replacing",
         "columns": {
             "category_id": "category_id",
             "category_title": "category_title",
@@ -125,10 +122,10 @@ TABLE_MAPPING = {
     },
 }
 
-CHECKPOINT_FILE = "runtime/last_audit_id.txt"
+CHECKPOINT_FILE = RUNTIME_DIR / "last_audit_id.txt"
 
-RUNTIME_CONFIG_FILE = "runtime/runtime_config.json"
-RUNTIME_STATUS_FILE = "runtime/runtime_status.json"
+RUNTIME_CONFIG_FILE = RUNTIME_DIR / "runtime_config.json"
+RUNTIME_STATUS_FILE = RUNTIME_DIR / "runtime_status.json"
 
 DEFAULT_RUNTIME_CONFIG = {
     "batch_size": 500,
