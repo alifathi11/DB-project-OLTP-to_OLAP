@@ -19,7 +19,6 @@ def refresh_marts(client):
     sql_content = re.sub(r'/\*.*?\*/', '', sql_content, flags=re.DOTALL)
     sql_content = re.sub(r'--.*?$', '', sql_content, flags=re.MULTILINE)
 
-    # 2. Split by semicolon, strip whitespace, and filter out empty statements
     statements = [stmt.strip() for stmt in sql_content.split(';') if stmt.strip()]
 
     if not statements:
@@ -28,14 +27,12 @@ def refresh_marts(client):
 
     for i, stmt in enumerate(statements, 1):
         try:
-            # Use 'command' for DDL, TRUNCATE, INSERT, etc.
             client.command(stmt)
-            #print(f"✅ Statement {i}/{len(statements)} executed successfully.")
         except Exception as e:
             print(f"❌ Failed on refresh statement {i}:")
-            print(f"   SQL: {stmt[:100]}...")  # Print first 100 chars for debugging
+            print(f"   SQL: {stmt[:100]}...")
             print(f"   Error: {e}")
-            raise  # Stop execution on first failure
+            raise
     print("refreshed data marts")
     
 

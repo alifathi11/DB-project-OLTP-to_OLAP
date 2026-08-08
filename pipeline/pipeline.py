@@ -98,7 +98,6 @@ def map_record(record):
     audit_id = record["audit_id"]
     source_data = record["data"]
     new_data = {}
-    # --- 1. ReplacingMergeTree (SCD Type 2 / Upsert) ---
     if engine_type == "replacing":
         for source_column, destination_column in mapping["columns"].items():
                 if source_column not in source_data:
@@ -113,20 +112,15 @@ def map_record(record):
                 )
 
         new_data["version"] = audit_id
-        # # For ReplacingMergeTree, we just need the latest state.
-        # new_data = record["data"].copy()  # Avoid mutating the original dict
-        # new_data["version"] = audit_id    # The highest version wins during merge
+
         mapped_rows.append({
             "audit_id": audit_id,
             "destination_table": mapping["clickhouse_table"],
             "data": new_data
         })
 
-    # --- 2. VersionedCollapsingMergeTree (Sign-based updates) ---
     elif engine_type == "versionedcollapsing":
         
-        # 2a. If it's an UPDATE, we need to cancel the OLD state first.
-        #     CRITICAL: The old (-1) and new (+1) MUST share the SAME version!
         if record["operation"] == "UPDATE":
             source_old_data = record["old_data"]
             old_data = {}
@@ -146,9 +140,8 @@ def map_record(record):
                         source_data[source_column]
                     )            
 
-            # old_data = record["old_data"].copy()
-            old_data["sign"] = -1            # Cancel the old row
-            old_data["version"] = audit_id   # <-- FIXED: Use audit_id, NOT 0!
+            old_data["sign"] = -1   
+            old_data["version"] = audit_id   
             
             
             mapped_rows.append({
@@ -156,7 +149,6 @@ def map_record(record):
                 "destination_table": mapping["clickhouse_table"],
                 "data": old_data
             })
-        # 2b. Always insert the NEW state (for both INSERT and UPDATE).
         for source_column, destination_column in mapping["columns"].items():
                 if source_column not in source_data:
                     raise KeyError(
@@ -171,16 +163,12 @@ def map_record(record):
 
         new_data["sign"] = 1
         new_data["version"] = audit_id
-        # # For ReplacingMergeTree, we just need the latest state.
-        # new_data = record["data"].copy()  # Avoid mutating the original dict
-        # new_data["version"] = audit_id    # The highest version wins during merge
         mapped_rows.append({
             "audit_id": audit_id,
             "destination_table": mapping["clickhouse_table"],
             "data": new_data
         })
 
-    # --- 3. Catch-all for other engines ---
     else:
         raise ValueError(f"Unknown engine_type: {engine_type}")
 

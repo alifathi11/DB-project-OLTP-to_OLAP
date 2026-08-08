@@ -641,7 +641,6 @@ def run():
 
     try:
         with connection.cursor() as cursor:
-            # Triggerهای audit فقط در همین session غیرفعال می‌شوند.
             cursor.execute(
                 "SET session_replication_role = replica"
             )

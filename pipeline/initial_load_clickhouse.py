@@ -58,7 +58,6 @@ def truncate_clickhouse_tables(client):
     sql_content = re.sub(r'/\*.*?\*/', '', sql_content, flags=re.DOTALL)
     sql_content = re.sub(r'--.*?$', '', sql_content, flags=re.MULTILINE)
 
-    # 2. Split by semicolon, strip whitespace, and filter out empty statements
     statements = [stmt.strip() for stmt in sql_content.split(';') if stmt.strip()]
 
     if not statements:
@@ -67,14 +66,13 @@ def truncate_clickhouse_tables(client):
 
     for i, stmt in enumerate(statements, 1):
         try:
-            # Use 'command' for DDL, TRUNCATE, INSERT, etc.
             client.command(stmt)
             print(f"✅ Statement {i}/{len(statements)} executed successfully.")
         except Exception as e:
             print(f"❌ Failed on statement {i}:")
-            print(f"   SQL: {stmt[:100]}...")  # Print first 100 chars for debugging
+            print(f"   SQL: {stmt[:100]}...")
             print(f"   Error: {e}")
-            raise  # Stop execution on first failure
+            raise
     
 def refresh_clickhouse_marts(client):
     with open(REFRESH_QUERY, 'r', encoding='utf-8') as f:
@@ -83,7 +81,6 @@ def refresh_clickhouse_marts(client):
     sql_content = re.sub(r'/\*.*?\*/', '', sql_content, flags=re.DOTALL)
     sql_content = re.sub(r'--.*?$', '', sql_content, flags=re.MULTILINE)
 
-    # 2. Split by semicolon, strip whitespace, and filter out empty statements
     statements = [stmt.strip() for stmt in sql_content.split(';') if stmt.strip()]
 
     if not statements:
@@ -92,14 +89,13 @@ def refresh_clickhouse_marts(client):
 
     for i, stmt in enumerate(statements, 1):
         try:
-            # Use 'command' for DDL, TRUNCATE, INSERT, etc.
             client.command(stmt)
             print(f"✅ Statement {i}/{len(statements)} executed successfully.")
         except Exception as e:
             print(f"❌ Failed on statement {i}:")
-            print(f"   SQL: {stmt[:100]}...")  # Print first 100 chars for debugging
+            print(f"   SQL: {stmt[:100]}...")  
             print(f"   Error: {e}")
-            raise  # Stop execution on first failure
+            raise 
 
 def prepare_clickhouse_row(source_row, column_mapping, is_signed):
     row = []
